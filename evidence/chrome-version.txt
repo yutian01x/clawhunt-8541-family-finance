@@ -1,2 +1,0 @@
-$ chrome --version
-Google Chrome for Testing 161.0.8219.4 
