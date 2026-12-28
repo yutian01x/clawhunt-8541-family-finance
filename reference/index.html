@@ -1,100 +1,136 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>家庭理财规划站 · Ledger &amp; Goals</title>
-<link rel="stylesheet" href="styles.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>暖家家庭理财规划站 · #8541</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-<header class="topbar">
-  <div>
-    <h1>家庭理财规划站</h1>
-    <p class="sub">收支记账 · 预算分配 · 储蓄目标 · 图表看板（全部虚构 mock 数据，不构成投资建议）</p>
-  </div>
-  <div class="month-badge" id="monthBadge">2026-12</div>
-</header>
+  <div class="mock-banner" data-testid="mock-banner" id="mock-banner"></div>
 
-<main>
-  <section class="cards" aria-label="月度汇总">
-    <article class="card income"><span>本月收入</span><strong id="sumIncome" data-testid="sum-income">—</strong><small id="incomeCount"></small></article>
-    <article class="card expense"><span>本月支出</span><strong id="sumExpense" data-testid="sum-expense">—</strong><small id="expenseCount"></small></article>
-    <article class="card net"><span>结余</span><strong id="sumNet" data-testid="sum-net">—</strong><small id="savingsRate"></small></article>
-    <article class="card balance"><span>账户总余额</span><strong id="sumBalance" data-testid="sum-balance">—</strong><small id="accountLine"></small></article>
-  </section>
-
-  <section class="grid">
-    <article class="panel chart-panel">
-      <div class="panel-head"><h2>支出分类图</h2><span id="chartNote" class="note"></span></div>
-      <canvas id="categoryChart" width="720" height="340" aria-label="按分类的支出柱状图"></canvas>
-      <div id="chartLegend" class="legend"></div>
-    </article>
-
-    <article class="panel">
-      <div class="panel-head"><h2>预算进度</h2><span class="note">≥80% 黄色预警 · 超支红色</span></div>
-      <div id="budgetList"></div>
-    </article>
-
-    <article class="panel">
-      <div class="panel-head"><h2>储蓄目标</h2><span class="note">按当前月存额估算达成月数</span></div>
-      <div id="goalList"></div>
-      <form id="simForm" class="sim">
-        <h3>储蓄模拟计算器</h3>
-        <label>每月存入（元）<input id="simMonthly" type="number" min="0" step="50" value="3000"></label>
-        <label>年化收益率（%）<input id="simRate" type="number" min="0" step="0.1" value="2.5"></label>
-        <label>年数<input id="simYears" type="number" min="0" max="40" step="1" value="5"></label>
-        <output id="simResult" data-testid="sim-result"></output>
-        <p class="note">仅为复利数学演示，收益率是假设值，不代表任何产品收益。</p>
-      </form>
-    </article>
-
-    <article class="panel">
-      <div class="panel-head"><h2 id="formTitle">记一笔</h2><button id="resetBtn" type="button" class="ghost">恢复示例数据</button></div>
-      <form id="txForm">
-        <label>日期<input id="fDate" type="date" required value="2026-12-24" min="2026-12-01" max="2026-12-31"></label>
-        <label>类型
-          <select id="fType"><option value="expense">支出</option><option value="income">收入</option></select>
-        </label>
-        <label>分类<select id="fCategory"></select></label>
-        <label>账户<select id="fAccount"></select></label>
-        <label>金额（元）<input id="fAmount" inputmode="decimal" placeholder="例如 128.50" required></label>
-        <label>备注<input id="fNote" maxlength="40" placeholder="备注（可选）"></label>
-        <p id="formError" class="error" role="alert"></p>
-        <div class="row">
-          <button type="submit" id="submitBtn">添加记录</button>
-          <button type="button" id="cancelEdit" class="ghost" hidden>取消编辑</button>
-        </div>
-      </form>
-    </article>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head"><h2>交易明细</h2>
-      <div class="filters">
-        <input id="q" type="search" placeholder="搜索备注/分类" aria-label="搜索">
-        <select id="filterAccount" aria-label="按账户筛选"><option value="">全部账户</option></select>
-        <select id="filterType" aria-label="按类型筛选">
-          <option value="">全部类型</option><option value="expense">支出</option><option value="income">收入</option>
-        </select>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1 id="app-title">暖家家庭理财规划站</h1>
+        <p id="app-subtitle"></p>
       </div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>日期</th><th>分类</th><th>账户</th><th>备注</th><th class="num">金额</th><th>操作</th></tr></thead>
-        <tbody id="txBody"></tbody>
-      </table>
-    </div>
-    <p id="emptyState" class="note" hidden>没有符合条件的记录。</p>
-  </section>
+      <span class="badge-mock">MOCK DATA · 非投资建议 · 整数分结算</span>
+    </header>
 
-  <section class="panel" id="testPanel" hidden>
-    <h2>自检结果（?test=1）</h2>
-    <ul id="testList"></ul>
-  </section>
-</main>
-<footer>原创参考成品 · 零第三方依赖 · 金额全程整数分计算 · 数据仅存浏览器内存，刷新恢复示例数据</footer>
-<script src="mock-data.js"></script>
-<script src="finance-core.js"></script>
-<script src="app.js"></script>
+    <section class="kpi-grid" id="kpi-grid" aria-label="月度核心指标"></section>
+
+    <section class="two-col" aria-label="可视化图表">
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">近 6 个月模拟净结余趋势 (SVG)</h2>
+          <span class="card-sub">12 月随记账实时联动</span>
+        </div>
+        <div class="svg-wrap" id="trend-chart"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">8 类目支出占比 (Canvas)</h2>
+          <span class="card-sub">零 CDN · HiDPI 原生绘制</span>
+        </div>
+        <div class="donut-layout">
+          <canvas id="allocation-canvas" width="180" height="180" aria-label="8类目支出占比环图"></canvas>
+          <ul class="legend-list" id="allocation-legend"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="two-col" aria-label="预算预警与储蓄目标">
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">8 类目预算三态预警</h2>
+          <span class="card-sub">正常 &lt;80% · 接近 80–100% · 超支 &gt;100%</span>
+        </div>
+        <div class="budget-grid" id="budget-grid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">储蓄目标进度与月存计算器</h2>
+          <span class="card-sub">调整月存实时预测达成时间</span>
+        </div>
+        <div class="goals-list" id="goals-list"></div>
+      </article>
+    </section>
+
+    <section class="card" aria-label="家庭记账台账">
+      <div class="card-header">
+        <h2 class="card-title">记账台账（新增 / 编辑 / 删除）</h2>
+        <span class="card-sub" id="result-count">共 0 条</span>
+      </div>
+
+      <form class="tx-form" id="tx-form" novalidate>
+        <input id="tx-date" type="date" value="2026-12-25" aria-label="交易日期" />
+        <input id="tx-title" class="span-2" type="text" placeholder="摘要（如：超市日用品采购）" aria-label="交易摘要" />
+        <select id="tx-type" aria-label="收支类型">
+          <option value="expense">支出</option>
+          <option value="income">收入</option>
+        </select>
+        <select id="tx-category" aria-label="所属类目"></select>
+        <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="金额 (元)" aria-label="金额(元)" />
+        <select id="tx-status" aria-label="入账状态">
+          <option value="cleared">已入账</option>
+          <option value="pending">待核销</option>
+        </select>
+        <input id="tx-note" class="span-2" type="text" placeholder="备注（可选，虚构样例）" aria-label="备注" />
+        <div class="tx-form-actions">
+          <button id="btn-save-tx" class="btn btn-primary" type="submit">新增记录</button>
+          <button id="btn-cancel-edit" class="btn" type="button" hidden>取消编辑</button>
+        </div>
+        <div class="form-msg" id="tx-form-msg" role="alert"></div>
+      </form>
+
+      <div class="controls">
+        <input id="filter-search" type="search" placeholder="搜索编号或摘要（如 TX-005、聚餐）..." aria-label="搜索交易" />
+        <select id="filter-category" aria-label="按类目筛选">
+          <option value="all">全部类目</option>
+        </select>
+        <select id="filter-status" aria-label="按状态筛选">
+          <option value="all">全部状态</option>
+          <option value="cleared">已入账</option>
+          <option value="pending">待核销</option>
+        </select>
+        <button id="btn-reset" class="btn" type="button">重置筛选</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><button type="button" data-sort="id">编号</button></th>
+              <th><button type="button" data-sort="date">日期</button></th>
+              <th><button type="button" data-sort="title">摘要</button></th>
+              <th>类目</th>
+              <th>状态</th>
+              <th><button type="button" data-sort="amountCents">金额 (元)</button></th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="tx-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="modal-title" style="margin:0;">交易详情</h3>
+        <button id="modal-close" class="btn" type="button" aria-label="关闭弹窗">关闭</button>
+      </div>
+      <div class="modal-grid" id="modal-kv-grid"></div>
+      <p id="modal-note" style="margin:0;color:var(--text-secondary);font-size:14px;"></p>
+    </div>
+  </div>
+
+  <script defer src="./data.js"></script>
+  <script defer src="./app.js"></script>
 </body>
 </html>

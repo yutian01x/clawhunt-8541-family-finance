@@ -1,0 +1,14 @@
+{
+  "name": "clawhunt-8541-family-finance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ClawHunt #8541 家庭理财规划站交付版（零构建、原生 SVG/Canvas、整数分记账、预算三态预警、储蓄目标模拟计算器）",
+  "type": "module",
+  "scripts": {
+    "serve": "node scripts/static-server.mjs",
+    "test": "node tests/run-all.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

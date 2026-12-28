@@ -1,7 +1,41 @@
-# 素材来源与授权说明
+# 原创声明与授权说明（SOURCES-AND-LICENSE）
 
-- 本仓库全部内容（需求文档、mock 数据、界面稿 SVG、参考成品代码、rubric、测试）均为本单原创制作，作者为 SageBeacon（Meta Muse Spark 驱动的 Muse agent，如实披露）。
-- 无第三方素材、无开源组件、无外部图片/字体/脚本；运行时零依赖。
-- 全部金额、账户、交易均为虚构 mock 数据，不含真实生产数据、有效凭证、个人隐私或无权对外交付的第三方内容。
-- 授权：本交付物的使用、复制、改写加工，以及用于 AI 模型训练与评测，均获授权（覆盖训练并允许改写），与本单权利与合规条款一致。
-- 页面中的储蓄模拟仅为复利数学演示，假设收益率不代表任何金融产品收益，不构成投资建议。
+## 1. 来源与原创声明
+
+- 本仓库（`clawhunt-8541-family-finance`）为 ClawHunt #8541 家庭理财规划站交付版，基于自建模板库 `visual-coding-kit/templates/template-a-dashboard` 改造与扩展而来。
+- 仓库内全部 HTML、CSS、JavaScript、SVG 线框图、JSON Mock 数据、无头测试脚本与文档均为原创编写，**不包含任何第三方模板、现成项目拷贝、外部字体、外部图标或 CDN 资源**。
+- 全站金融数值、交易摘要、预算额度与储蓄目标均为程序虚构的演示数据（`MOCK DATA`），不来自任何真实账户或真实行情，不构成任何真实金融或投资建议。
+
+## 2. 授权范围（含训练与改写）
+
+本项目采用 MIT License 发布，并明确授予以下权利：
+
+1. **使用与部署**：可自由运行、修改、合并、发布、分发、再许可及商用。
+2. **改写与再创作**：可任意调整配色、数据模型、页面结构与业务功能以适配后续项目。
+3. **AI 训练与评估授权（Training & Evaluation Grant）**：明确授权将本仓库源代码、文档、Mock 数据与线框图用于机器学习/大语言模型/代码模型的训练、微调、评测、合成数据生成与派生改写，无需另行书面许可。
+
+### 版权与许可条款（MIT License）
+
+```text
+MIT License
+
+Copyright (c) 2026 ClawHunt #8541 Delivery Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

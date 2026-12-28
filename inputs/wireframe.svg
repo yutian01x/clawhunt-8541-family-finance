@@ -1,21 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" font-family="sans-serif">
-<rect width="960" height="620" fill="#0d1526"/>
-<text x="30" y="42" fill="#eef2fb" font-size="24" font-weight="bold">家庭理财规划站 · 界面稿（原创线框）</text>
-<g fill="#16213a" stroke="#2a3a5f">
-<rect x="30" y="64" width="210" height="86" rx="12"/><rect x="256" y="64" width="210" height="86" rx="12"/>
-<rect x="482" y="64" width="210" height="86" rx="12"/><rect x="708" y="64" width="222" height="86" rx="12"/>
-<rect x="30" y="168" width="540" height="240" rx="12"/><rect x="586" y="168" width="344" height="240" rx="12"/>
-<rect x="30" y="424" width="540" height="80" rx="12"/><rect x="586" y="424" width="344" height="80" rx="12"/>
-<rect x="30" y="520" width="900" height="72" rx="12"/>
-</g>
-<g fill="#9fb0cf" font-size="15">
-<text x="48" y="100">本月收入</text><text x="274" y="100">本月支出</text>
-<text x="500" y="100">结余 / 储蓄率</text><text x="726" y="100">账户总余额</text>
-<text x="48" y="198">支出分类图（8 类目柱状图，标数值）</text>
-<text x="604" y="198">预算进度（进度条+预警色）</text>
-<text x="48" y="458">储蓄目标 + 模拟计算器</text>
-<text x="604" y="458">记一笔（表单）</text>
-<text x="48" y="552">交易明细表（筛选 / 搜索 / 编辑 / 删除）</text>
-</g>
-<g fill="#2dd4bf"><rect x="70" y="300" width="34" height="80"/><rect x="130" y="260" width="34" height="120"/><rect x="190" y="330" width="34" height="50"/><rect x="250" y="345" width="34" height="35"/><rect x="310" y="355" width="34" height="25"/><rect x="370" y="340" width="34" height="40"/><rect x="430" y="350" width="34" height="30"/><rect x="490" y="360" width="34" height="20"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="暖家家庭理财规划站线框布局图">
+  <defs>
+    <style>
+      .bg { fill: #f5f7f6; }
+      .card { fill: #ffffff; stroke: #94a3b8; stroke-width: 2; }
+      .dashed { fill: #fcfdfd; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .banner { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+      .accent { fill: #ccfbf1; stroke: #0f766e; stroke-width: 2; }
+      .title { font: 700 24px "Segoe UI", "PingFang SC", sans-serif; fill: #0f172a; }
+      .h2 { font: 700 15px "Segoe UI", "PingFang SC", sans-serif; fill: #0f172a; }
+      .body { font: 500 13px "Segoe UI", "PingFang SC", sans-serif; fill: #475569; }
+      .muted { font: 500 12px "Segoe UI", "PingFang SC", sans-serif; fill: #64748b; }
+      .tag { font: 700 12px "Consolas", monospace; fill: #0f766e; }
+      .line { stroke: #cbd5e1; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="900" />
+
+  <!-- Top Mock Banner -->
+  <rect class="banner" x="24" y="18" width="1152" height="34" rx="8" />
+  <text class="h2" x="600" y="40" text-anchor="middle" fill="#b45309">顶部醒目横幅：虚构 Mock 数据声明 · 非投资建议</text>
+
+  <!-- Header -->
+  <text class="title" x="24" y="92">暖家家庭理财规划站 · 页面线框布局（R1 记账 / R2 预算图表 / R3 储蓄目标）</text>
+  <rect class="accent" x="938" y="70" width="238" height="30" rx="15" />
+  <text class="tag" x="1057" y="90" text-anchor="middle">MOCK DATA · 整数分结算</text>
+
+  <!-- KPI Row -->
+  <rect class="card" x="24" y="118" width="270" height="84" rx="10" />
+  <text class="h2" x="40" y="144">KPI 1：月度总收入 (分)</text>
+  <text class="muted" x="40" y="172">¥19,950.00 · R1 实时汇总</text>
+
+  <rect class="card" x="310" y="118" width="270" height="84" rx="10" />
+  <text class="h2" x="326" y="144">KPI 2：月度总支出 (分)</text>
+  <text class="muted" x="326" y="172">¥10,351.00 · 24 笔模拟台账</text>
+
+  <rect class="card" x="596" y="118" width="270" height="84" rx="10" />
+  <text class="h2" x="612" y="144">KPI 3：月度净结余 (分)</text>
+  <text class="muted" x="612" y="172">¥9,599.00 · 整数分精确计算</text>
+
+  <rect class="card" x="882" y="118" width="294" height="84" rx="10" />
+  <text class="h2" x="898" y="144">KPI 4：预算预警概况</text>
+  <text class="muted" x="898" y="172">2 超支 / 3 接近上限 / 3 正常</text>
+
+  <!-- R2 Charts Row -->
+  <rect class="card" x="24" y="218" width="690" height="214" rx="10" />
+  <text class="h2" x="40" y="244">R2：近 6 个月模拟净结余趋势图（原生 SVG + 精准 Tooltip）</text>
+  <path class="line" d="M56 360 L168 344 L280 350 L392 326 L504 312 L650 292" stroke="#0f766e" stroke-width="3" />
+  <line x1="56" y1="392" x2="680" y2="392" stroke="#cbd5e1" />
+  <circle cx="56" cy="360" r="5" fill="#0f766e" />
+  <circle cx="168" cy="344" r="5" fill="#0f766e" />
+  <circle cx="280" cy="350" r="5" fill="#0f766e" />
+  <circle cx="392" cy="326" r="5" fill="#0f766e" />
+  <circle cx="504" cy="312" r="5" fill="#0f766e" />
+  <circle cx="650" cy="292" r="5" fill="#0f766e" />
+  <text class="muted" x="56" y="414">07月</text>
+  <text class="muted" x="158" y="414">08月</text>
+  <text class="muted" x="270" y="414">09月</text>
+  <text class="muted" x="382" y="414">10月</text>
+  <text class="muted" x="494" y="414">11月</text>
+  <text class="muted" x="638" y="414">12月（联动）</text>
+
+  <rect class="card" x="730" y="218" width="446" height="214" rx="10" />
+  <text class="h2" x="746" y="244">R2：8 类目支出占比环图（原生 Canvas）</text>
+  <circle cx="840" cy="334" r="58" fill="none" stroke="#0f766e" stroke-width="20" stroke-dasharray="110 42 96 48 72 44 64 60" />
+  <text class="muted" x="840" y="338" text-anchor="middle">8 类目</text>
+  <text class="body" x="930" y="296">住房 / 餐饮 / 交通 / 教育</text>
+  <text class="body" x="930" y="324">医疗 / 日用 / 娱乐 / 通讯</text>
+  <text class="muted" x="930" y="352">零 CDN · HiDPI 缩放</text>
+  <text class="muted" x="930" y="380">实时随增删改联动</text>
+
+  <!-- R2 Budget & R3 Goals Row -->
+  <rect class="card" x="24" y="448" width="570" height="198" rx="10" />
+  <text class="h2" x="40" y="474">R2：8 类目预算三态预警（颜色 + 文字双提示）</text>
+  <rect class="dashed" x="40" y="488" width="256" height="62" rx="8" />
+  <text class="body" x="52" y="512">住房 · 93.8% · 接近上限（琥珀色）</text>
+  <rect class="dashed" x="312" y="488" width="266" height="62" rx="8" />
+  <text class="body" x="324" y="512">餐饮 · 108.6% · 已超支（红色）</text>
+  <rect class="dashed" x="40" y="564" width="256" height="62" rx="8" />
+  <text class="body" x="52" y="588">交通 · 77.5% · 正常（绿色）</text>
+  <rect class="dashed" x="312" y="564" width="266" height="62" rx="8" />
+  <text class="body" x="324" y="588">医疗 / 日用 / 通讯 / 教育 / 娱乐</text>
+
+  <rect class="card" x="610" y="448" width="566" height="198" rx="10" />
+  <text class="h2" x="626" y="474">R3：3 个储蓄目标进度 + 月存模拟计算器</text>
+  <rect class="dashed" x="626" y="488" width="534" height="40" rx="8" />
+  <text class="body" x="640" y="513">GOAL-01 家庭应急储备金 · 60% · 月存输入框 → 预计月数与年月</text>
+  <rect class="dashed" x="626" y="536" width="534" height="40" rx="8" />
+  <text class="body" x="640" y="561">GOAL-02 年度亲子旅行基金 · 70% · 月存边界：0 提示无法预计</text>
+  <rect class="dashed" x="626" y="584" width="534" height="40" rx="8" />
+  <text class="body" x="640" y="609">GOAL-03 家电升级备用金 · 100% · 已达成（0 个月）</text>
+
+  <!-- R1 Ledger Table -->
+  <rect class="card" x="24" y="662" width="1152" height="214" rx="10" />
+  <text class="h2" x="40" y="688">R1：记账台账（新增 / 编辑 / 删除 + 搜索 / 分类 / 状态筛选 + 多列排序 + 详情弹窗）</text>
+  <rect class="dashed" x="40" y="700" width="1120" height="38" rx="6" />
+  <text class="muted" x="54" y="724">表单行：日期 | 摘要 | 收支类型 | 类目 | 金额(元→整数分) | 状态 | 备注 | [新增/保存修改] [取消编辑]</text>
+  <rect class="dashed" x="40" y="748" width="1120" height="34" rx="6" />
+  <text class="muted" x="54" y="770">筛选行：关键词搜索框 | 类目下拉 | 状态下拉 | 重置筛选按钮</text>
+  <rect class="dashed" x="40" y="792" width="1120" height="70" rx="6" />
+  <text class="body" x="54" y="818">表格：编号 | 日期 | 摘要 | 类目 | 状态 | 金额(元) | 操作（详情弹窗 / 编辑 / 删除）</text>
+  <text class="muted" x="54" y="846">共 24 笔初始虚构交易（含 21 笔已入账 + 2 笔待核销 + 3 笔收入），整数分存储零浮点误差。</text>
 </svg>

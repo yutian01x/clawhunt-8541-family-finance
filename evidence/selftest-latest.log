@@ -1,0 +1,98 @@
+============================================================
+ClawHunt #8541 Family Finance Planner — Unified Headless Self-Test
+TIMESTAMP : 2026-12-28T11:51:38.795Z
+NODE      : v24.16.0
+PLATFORM  : win32 10.0.26300 (x64)
+============================================================
+
+--- Inputs, Brief, Rubric & License Verification ---
+[PASS] inputs/mock-data.json 包含 24 笔虚构交易 :: count=24
+[PASS] inputs/mock-data.json 包含 8 项预算 :: count=8
+[PASS] inputs/mock-data.json 包含 3 个储蓄目标 :: count=3
+[PASS] 定义 8 个固定支出类目 :: 住房/餐饮/交通/教育/医疗/日用/娱乐/通讯
+[PASS] inputs/wireframe.svg 线框图存在且有效
+[PASS] brief/requirements.md 包含三轮演进说明
+[PASS] rubric.json 视觉/功能/定量各 4 条是/否判定项 :: visual=4, functional=4, quantitative=4
+[PASS] rubric.json 全部 12 条判定项均为 yes
+[PASS] SOURCES-AND-LICENSE.md 含原创声明与训练/改写授权
+[PASS] reference/ 零第三方 CDN / 外链资源 :: clean
+[PASS] 全仓零账号 / Key / Token 凭据 :: clean
+[INFO] Static server listening at http://127.0.0.1:57849
+[INFO] Headless browser launched: {"channel":"chrome","headless":true} (version=159.0.8154.113)
+
+--- Static Server Security & HTTP Edge Cases ---
+[PASS] 畸形 URL 编码返回 400 :: status=400
+[PASS] 非 GET/HEAD 方法返回 405 :: status=405
+[PASS] 路径穿越请求返回 403 :: status=403
+[PASS] HEAD 返回 200 且带 Content-Length :: status=200
+
+--- Reference App (#8541 Family Finance Planner) ---
+[INFO] URL: http://127.0.0.1:57849/reference/index.html
+[PASS] reference/data.js 与 inputs/mock-data.json 完全一致
+[PASS] 顶部醒目 Mock 声明与非投资建议横幅存在
+[PASS] 顶部徽章标注非投资建议
+[PASS] 4 张核心 KPI 卡片已渲染
+[PASS] 整数分初始汇总精确（收入 1995000 / 支出 1035100 / 结余 959900 分） :: {"incomeCents":1995000,"expenseCents":1035100,"surplusCents":959900}
+[PASS] KPI 展示金额与预算预警概况正确
+[PASS] 原生 SVG 6 个月结余趋势图已渲染
+[PASS] SVG 悬停 Tooltip 内容正确 :: 10月 结余 ¥8,640.00
+[PASS] SVG Tooltip 水平像素对齐 :: diff=0.01px
+[PASS] SVG 键盘聚焦显示 12 月 Tooltip
+[PASS] Canvas 8 类目支出占比环图已实际绘制像素
+[PASS] 8 类目支出占比图例完整渲染
+[PASS] 8 个预算类目卡片渲染完成
+[PASS] 预算三态分布正确（2 超支 / 3 接近 / 3 正常） :: {"exceeded":2,"warning":3,"normal":3,"allHaveTextPill":true}
+[PASS] 每个预算项均具备颜色类与文字双提示
+[PASS] 3 个储蓄目标卡片渲染完成
+[PASS] GOAL-01 默认月存 ¥4,000 预计 12 个月（2027-12）达成 :: 预计 12 个月后（2027-12）达成
+[PASS] GOAL-03 已达成边界显示 0 个月 :: 已达成目标（0 个月）
+[PASS] 月存 0 边界提示无法预计且无 Infinity/NaN :: 月存为 ¥0.00，无法预计达成时间
+[PASS] 月存负值边界提示无法预计且无 NaN :: 月存为 ¥0.00，无法预计达成时间
+[PASS] 月存 ¥10,000 动态重算为 5 个月（2027-05）达成 :: 预计 5 个月后（2027-05）达成
+[INFO] Screenshot saved: C:\Users\A\.gemini\antigravity\scratch\clawhunt-8541-family-finance\evidence\overview.png
+[PASS] 初始 24 笔虚构交易渲染完成
+[PASS] 新增交易后列表增至 25 条
+[PASS] 新增 ¥123.45 精确累加 12345 分（1035100 -> 1047445） :: expenseCents=1047445
+[PASS] 新增交易行正确展示格式化金额
+[PASS] 收入 +¥0.10 精确加 10 分（无浮点误差） :: incomeCents=1995010
+[PASS] 删除 TX-026 后恢复 25 条
+[PASS] 点击编辑进入编辑态并显示取消按钮
+[PASS] 编辑态表单回填原摘要
+[PASS] 编辑后支出精确更新为 1055100 分并退出编辑态 :: expenseCents=1055100
+[PASS] 编辑后列表摘要同步更新
+[PASS] 删除测试交易后恢复 24 条与基线支出 1035100 分
+[PASS] 搜索 TX-005 命中 1 条
+[PASS] 无匹配时展示空状态
+[PASS] 重置筛选恢复 24 条
+[PASS] 按类目“餐饮”筛选剩 4 条
+[PASS] 餐饮 + 待核销组合筛选展示空状态
+[PASS] 按状态“待核销”筛选剩 2 条
+[PASS] 按金额降序第一行为 TX-019 (¥16,500.00) :: first=TX-019
+[PASS] 再次点击切换升序第一行为 TX-023 (¥30.00) :: first=TX-023
+[PASS] 表头 aria-sort 同步为 ascending
+[PASS] 详情弹窗展示对应交易标题 :: 周末家庭聚餐 (TX-005)
+[PASS] 详情弹窗同时展示元与整数分
+[PASS] 弹窗打开锁定背景滚动
+[INFO] Screenshot saved: C:\Users\A\.gemini\antigravity\scratch\clawhunt-8541-family-finance\evidence\modal.png
+[PASS] 按 Escape 可关闭详情弹窗
+[PASS] 关闭弹窗恢复背景滚动
+[PASS] 点击遮罩可关闭详情弹窗
+[PASS] Desktop 页面零 console.error / pageerror / 请求失败 :: count=0
+[PASS] 移动端 390px 无横向溢出
+[INFO] Screenshot saved: C:\Users\A\.gemini\antigravity\scratch\clawhunt-8541-family-finance\evidence\mobile.png
+[PASS] Mobile 页面零 console.error / pageerror / 请求失败 :: count=0
+[PASS] 截图证据存在且有效: evidence/overview.png :: 350956 bytes
+[PASS] 截图证据存在且有效: evidence/modal.png :: 118675 bytes
+[PASS] 截图证据存在且有效: evidence/mobile.png :: 256371 bytes
+
+--- Direct file:// Double-Click Smoke Check ---
+[PASS] file:// 直开渲染 4 张 KPI 卡片
+[PASS] file:// 直开渲染 24 条交易记录
+[PASS] file:// 页面零 console.error / pageerror / 请求失败 :: count=0
+
+------------------------------------------------------------
+BROWSER : chrome 159.0.8154.113
+RESULT  : PASS
+SUMMARY : 71 passed, 0 failed, 7211 ms
+FINISHED: 2026-12-28T11:51:46.006Z
+============================================================
