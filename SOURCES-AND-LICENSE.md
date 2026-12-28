@@ -2,8 +2,8 @@
 
 ## 1. 来源与原创声明
 
-- 本仓库（`clawhunt-8541-family-finance`）为 ClawHunt #8541 家庭理财规划站交付版，基于自建模板库 `visual-coding-kit/templates/template-a-dashboard` 改造与扩展而来。
-- 仓库内全部 HTML、CSS、JavaScript、SVG 线框图、JSON Mock 数据、无头测试脚本与文档均为原创编写，**不包含任何第三方模板、现成项目拷贝、外部字体、外部图标或 CDN 资源**。
+- 本仓库（`clawhunt-8541-family-finance`）为 ClawHunt #8541 家庭理财规划站交付版，基于交付者**自有的自建模板库资产** `visual-coding-kit/templates/template-a-dashboard` 改造与扩展而来（该模板库为同一作者原创资产，非第三方开源项目）。
+- 仓库内全部 HTML、CSS、JavaScript、SVG 线框图、JSON Mock 数据、无头测试脚本与文档均为原创编写，**不引用任何第三方代码库、模板素材、外部字体、外部图标或 CDN 资源**。
 - 全站金融数值、交易摘要、预算额度与储蓄目标均为程序虚构的演示数据（`MOCK DATA`），不来自任何真实账户或真实行情，不构成任何真实金融或投资建议。
 
 ## 2. 授权范围（含训练与改写）

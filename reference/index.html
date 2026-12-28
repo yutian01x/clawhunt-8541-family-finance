@@ -3,41 +3,79 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>暖家家庭理财规划站 · #8541</title>
+  <title>暖家家庭理财规划站 · 24 笔台账 · 8 类目预警 · #8541</title>
   <link rel="stylesheet" href="./theme.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="mock-banner" data-testid="mock-banner" id="mock-banner"></div>
+  <div class="mock-banner" data-testid="mock-banner" id="mock-banner">免责声明：本页面所有收支、预算与储蓄目标均为虚构 Mock 数据，仅用于界面与交互演示，不构成任何真实金融信息或投资建议。</div>
 
   <main class="shell">
     <header class="topbar">
       <div>
         <h1 id="app-title">暖家家庭理财规划站</h1>
-        <p id="app-subtitle"></p>
+        <p id="app-subtitle">2026-12 模拟账期 · 整数分记账</p>
       </div>
-      <span class="badge-mock">MOCK DATA · 非投资建议 · 整数分结算</span>
+      <div class="topbar-tools">
+        <span class="save-status" id="save-status" role="status" aria-live="polite">正在加载数据...</span>
+        <button id="btn-restore-demo" class="btn btn-lg" type="button" title="将清空本浏览器内的修改并恢复 24 笔初始演示数据">恢复演示数据</button>
+      </div>
     </header>
+
+    <section class="hero-strip" aria-label="本月健康度与关注事项">
+      <article class="hero-card">
+        <div class="kpi-label" id="safe-spend-label">今日安全可花（剩余预算 ÷ 含今天剩余天数）</div>
+        <div class="hero-main-val" id="safe-spend-value">¥0.00</div>
+        <p class="hero-insight" id="hero-insight"></p>
+      </article>
+      <article class="hero-card">
+        <div class="kpi-label">本月需要关注</div>
+        <ul class="attention-list" id="attention-list"></ul>
+      </article>
+    </section>
+
+    <section class="scope-bar" aria-label="统计口径控制">
+      <div class="scope-left">
+        <label for="month-select"><strong>统计月份：</strong></label>
+        <select id="month-select" aria-label="选择统计月份"></select>
+        <span class="card-sub" id="as-of-label">截至 2026-12-28</span>
+      </div>
+      <div class="scope-right">
+        <label class="toggle-label" for="toggle-cleared-only">
+          <input id="toggle-cleared-only" type="checkbox" />
+          仅统计已入账
+        </label>
+        <span class="card-sub" id="pending-disclosure"></span>
+      </div>
+    </section>
 
     <section class="kpi-grid" id="kpi-grid" aria-label="月度核心指标"></section>
 
-    <section class="two-col" aria-label="可视化图表">
+    <section class="two-col" aria-label="收支分析图表">
       <article class="card">
         <div class="card-header">
-          <h2 class="card-title">近 6 个月模拟净结余趋势 (SVG)</h2>
-          <span class="card-sub">12 月随记账实时联动</span>
+          <h2 class="card-title">近 6 个月结余走势</h2>
+          <span class="card-sub">前 5 月为模拟参考值，统计月随台账实时联动</span>
         </div>
         <div class="svg-wrap" id="trend-chart"></div>
+        <p class="trend-insight" id="trend-insight"></p>
+        <table class="trend-table" id="trend-table" aria-label="近6个月结余明细表"></table>
       </article>
 
       <article class="card">
         <div class="card-header">
-          <h2 class="card-title">8 类目支出占比 (Canvas)</h2>
-          <span class="card-sub">零 CDN · HiDPI 原生绘制</span>
+          <h2 class="card-title">8 大类目支出占比</h2>
+          <span class="card-sub">按统计月支出降序排列</span>
         </div>
         <div class="donut-layout">
-          <canvas id="allocation-canvas" width="180" height="180" aria-label="8类目支出占比环图"></canvas>
-          <ul class="legend-list" id="allocation-legend"></ul>
+          <div class="donut-box">
+            <canvas id="allocation-canvas" width="180" height="180" role="img" aria-label="8大类目支出占比图"></canvas>
+            <div class="donut-center">
+              <span>统计月支出</span>
+              <strong id="donut-center-total">¥0.00</strong>
+            </div>
+          </div>
+          <ul class="legend-list" id="allocation-legend" aria-label="8类目支出明细图例"></ul>
         </div>
       </article>
     </section>
@@ -45,16 +83,16 @@
     <section class="two-col" aria-label="预算预警与储蓄目标">
       <article class="card">
         <div class="card-header">
-          <h2 class="card-title">8 类目预算三态预警</h2>
-          <span class="card-sub">正常 &lt;80% · 接近 80–100% · 超支 &gt;100%</span>
+          <h2 class="card-title">8 类目预算进度与预警</h2>
+          <span class="card-sub">竖线为本月时间进度 · 正常 &lt;80% / 接近 80–100% / 超支 &gt;100%</span>
         </div>
         <div class="budget-grid" id="budget-grid"></div>
       </article>
 
       <article class="card">
         <div class="card-header">
-          <h2 class="card-title">储蓄目标进度与月存计算器</h2>
-          <span class="card-sub">调整月存实时预测达成时间</span>
+          <h2 class="card-title">家庭储蓄目标与月存规划</h2>
+          <span class="card-sub">支持按月存预测日期，或选目标月份反推月存</span>
         </div>
         <div class="goals-list" id="goals-list"></div>
       </article>
@@ -62,46 +100,92 @@
 
     <section class="card" aria-label="家庭记账台账">
       <div class="card-header">
-        <h2 class="card-title">记账台账（新增 / 编辑 / 删除）</h2>
+        <h2 class="card-title" id="ledger-heading" tabindex="-1">家庭记账台账</h2>
         <span class="card-sub" id="result-count">共 0 条</span>
       </div>
 
-      <form class="tx-form" id="tx-form" novalidate>
-        <input id="tx-date" type="date" value="2026-12-25" aria-label="交易日期" />
-        <input id="tx-title" class="span-2" type="text" placeholder="摘要（如：超市日用品采购）" aria-label="交易摘要" />
-        <select id="tx-type" aria-label="收支类型">
-          <option value="expense">支出</option>
-          <option value="income">收入</option>
-        </select>
-        <select id="tx-category" aria-label="所属类目"></select>
-        <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="金额 (元)" aria-label="金额(元)" />
-        <select id="tx-status" aria-label="入账状态">
-          <option value="cleared">已入账</option>
-          <option value="pending">待核销</option>
-        </select>
-        <input id="tx-note" class="span-2" type="text" placeholder="备注（可选，虚构样例）" aria-label="备注" />
-        <div class="tx-form-actions">
-          <button id="btn-save-tx" class="btn btn-primary" type="submit">新增记录</button>
-          <button id="btn-cancel-edit" class="btn" type="button" hidden>取消编辑</button>
-        </div>
-        <div class="form-msg" id="tx-form-msg" role="alert"></div>
-      </form>
-
-      <div class="controls">
-        <input id="filter-search" type="search" placeholder="搜索编号或摘要（如 TX-005、聚餐）..." aria-label="搜索交易" />
-        <select id="filter-category" aria-label="按类目筛选">
-          <option value="all">全部类目</option>
-        </select>
-        <select id="filter-status" aria-label="按状态筛选">
-          <option value="all">全部状态</option>
-          <option value="cleared">已入账</option>
-          <option value="pending">待核销</option>
-        </select>
-        <button id="btn-reset" class="btn" type="button">重置筛选</button>
+      <div class="edit-banner" id="edit-banner" hidden>
+        <span id="edit-banner-text">正在编辑记录</span>
+        <button id="btn-banner-cancel" class="btn" type="button">退出编辑</button>
       </div>
 
+      <details class="tx-form-wrap" id="tx-form-details" open>
+        <summary>记一笔 / 编辑交易记录</summary>
+        <form class="tx-form" id="tx-form" novalidate>
+          <div class="field">
+            <label for="tx-date">交易日期 *</label>
+            <input id="tx-date" type="date" value="2026-12-25" aria-describedby="err-date warn-date" />
+            <span class="field-err" id="err-date" role="alert"></span>
+            <span class="field-warn" id="warn-date"></span>
+          </div>
+          <div class="field span-2">
+            <label for="tx-title">交易摘要 *（最多 40 字）</label>
+            <input id="tx-title" type="text" maxlength="40" placeholder="例如：超市生鲜日用品采购" aria-describedby="err-title" />
+            <span class="field-err" id="err-title" role="alert"></span>
+          </div>
+          <div class="field">
+            <label for="tx-type">收支类型 *</label>
+            <select id="tx-type">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tx-category">所属类目 *</label>
+            <select id="tx-category" aria-describedby="err-category"></select>
+            <span class="field-err" id="err-category" role="alert"></span>
+          </div>
+          <div class="field">
+            <label for="tx-amount">金额（元，最多两位小数） *</label>
+            <input id="tx-amount" type="text" inputmode="decimal" placeholder="0.01 - 10000000.00" aria-describedby="err-amount" />
+            <span class="field-err" id="err-amount" role="alert"></span>
+          </div>
+          <div class="field">
+            <label for="tx-status">入账状态 *</label>
+            <select id="tx-status">
+              <option value="cleared">已入账</option>
+              <option value="pending">待核销</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="tx-note">备注（可留空）</label>
+            <input id="tx-note" type="text" maxlength="100" placeholder="选填，最多 100 字" aria-describedby="err-note" />
+            <span class="field-err" id="err-note" role="alert"></span>
+          </div>
+          <div class="tx-form-actions">
+            <button id="btn-save-tx" class="btn btn-primary btn-lg" type="submit">新增记录</button>
+            <button id="btn-cancel-edit" class="btn btn-lg" type="button" hidden>取消编辑</button>
+          </div>
+        </form>
+      </details>
+
+      <div class="controls">
+        <label class="field" style="flex:1;min-width:190px;">
+          <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">搜索台账</span>
+          <input id="filter-search" type="search" placeholder="搜索编号、摘要、日期、金额或类目..." />
+        </label>
+        <label class="field">
+          <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">类目筛选</span>
+          <select id="filter-category">
+            <option value="all">全部类目</option>
+          </select>
+        </label>
+        <label class="field">
+          <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">状态筛选</span>
+          <select id="filter-status">
+            <option value="all">全部状态</option>
+            <option value="cleared">已入账</option>
+            <option value="pending">待核销</option>
+          </select>
+        </label>
+        <div style="align-self:flex-end;">
+          <button id="btn-reset" class="btn" type="button" style="min-height:38px;">重置筛选与排序</button>
+        </div>
+      </div>
+      <p class="filter-summary" id="filter-summary"></p>
+
       <div class="table-wrap">
-        <table>
+        <table class="ledger-table">
           <thead>
             <tr>
               <th><button type="button" data-sort="id">编号</button></th>
@@ -109,7 +193,7 @@
               <th><button type="button" data-sort="title">摘要</button></th>
               <th>类目</th>
               <th>状态</th>
-              <th><button type="button" data-sort="amountCents">金额 (元)</button></th>
+              <th><button type="button" data-sort="amountCents" title="收入为正、支出为负按净额排序">金额 (元)</button></th>
               <th>操作</th>
             </tr>
           </thead>
@@ -123,11 +207,16 @@
     <div class="modal-panel">
       <div class="modal-head">
         <h3 id="modal-title" style="margin:0;">交易详情</h3>
-        <button id="modal-close" class="btn" type="button" aria-label="关闭弹窗">关闭</button>
+        <button id="modal-close" class="btn btn-lg" type="button" aria-label="关闭弹窗">关闭</button>
       </div>
       <div class="modal-grid" id="modal-kv-grid"></div>
       <p id="modal-note" style="margin:0;color:var(--text-secondary);font-size:14px;"></p>
     </div>
+  </div>
+
+  <div class="toast" id="app-toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button id="btn-toast-action" class="btn" type="button" hidden></button>
   </div>
 
   <script defer src="./data.js"></script>

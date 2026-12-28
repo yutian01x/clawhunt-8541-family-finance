@@ -10,25 +10,25 @@
           "id": "V-01",
           "question": "页面顶部是否醒目标注“虚构 Mock 数据、非投资建议”？",
           "answer": "yes",
-          "evidence": "reference/index.html #mock-banner 与顶部徽章；tests/run-all.mjs 断言 MOCK 免责声明存在"
+          "evidence": "reference/index.html #mock-banner；evidence/01-overview.png"
         },
         {
           "id": "V-02",
           "question": "8 类目预算是否同时采用颜色与文字双提示（正常/接近上限/已超支）？",
           "answer": "yes",
-          "evidence": "reference/styles.css .pill-normal/.pill-warning/.pill-exceeded 与文字标签；evidence/overview.png"
+          "evidence": "reference/app.js renderBudgets（颜色进度条+文字 pill+百分比）；evidence/02-budget-alerts.png"
         },
         {
           "id": "V-03",
           "question": "8 类目支出占比图与趋势图是否使用原生 Canvas/SVG 且零 CDN 外链？",
           "answer": "yes",
-          "evidence": "reference/app.js 原生 Canvas 2D 环图 + 原生 SVG 面积图；tests/run-all.mjs 零外链扫描与像素断言"
+          "evidence": "reference/app.js 原生 Canvas 2D 环图 + 原生 SVG 走势图；tests/run-all.mjs 外链扫描断言"
         },
         {
           "id": "V-04",
-          "question": "390px 手机宽度是否响应式可用且无横向溢出？",
+          "question": "390px 手机宽度是否响应式可用且无横向溢出（台账卡片化）？",
           "answer": "yes",
-          "evidence": "reference/styles.css @media 断点；tests/run-all.mjs 390px 无溢出断言；evidence/mobile.png"
+          "evidence": "reference/styles.css @media(max-width:640px) 卡片化台账；evidence/05-mobile.png"
         }
       ]
     },
@@ -38,27 +38,27 @@
       "items": [
         {
           "id": "F-01",
-          "question": "记账台账是否支持新增、编辑、删除且金额以整数分计算？",
+          "question": "记账台账是否支持新增、编辑、删除且金额以整数分精确计算并自动本地留存？",
           "answer": "yes",
-          "evidence": "reference/app.js CRUD 与 amountCents 整数分换算；tests/run-all.mjs 新增/编辑/删除闭环断言"
+          "evidence": "reference/app.js CRUD + parseYuanToCents + localStorage；tests/run-all.mjs 新增/编辑/删除/reload 断言"
         },
         {
           "id": "F-02",
           "question": "交易列表是否支持搜索、分类/状态筛选、多列排序及详情弹窗（ESC/遮罩关闭）？",
           "answer": "yes",
-          "evidence": "reference/app.js 筛选/排序/弹窗；evidence/modal.png；tests/run-all.mjs 交互断言"
+          "evidence": "reference/app.js 筛选/排序/openModal；evidence/03-detail-modal.png"
         },
         {
           "id": "F-03",
-          "question": "储蓄目标是否展示进度并支持月存模拟计算（含月存 0 边界处理）？",
+          "question": "删除是否提供可撤销 Toast 与焦点恢复，且储蓄目标支持月存模拟（含月存 0 边界）？",
           "answer": "yes",
-          "evidence": "reference/app.js 储蓄目标进度与月存计算器；tests/run-all.mjs 验证月存 0/负数提示且无 Infinity/NaN"
+          "evidence": "reference/app.js deleteTx Undo + computeGoalProjection；evidence/04-delete-undo.png"
         },
         {
           "id": "F-04",
           "question": "是否支持 file:// 双击 index.html 与本地静态服务器双模式零 console 错误运行？",
           "answer": "yes",
-          "evidence": "tests/run-all.mjs HTTP 静态服务完整测试 + file:// 直开零报错检查"
+          "evidence": "tests/run-all.mjs HTTP 完整交互测试 + file:// 直开零报错断言（日志见 evidence/selftest-latest.log）"
         }
       ]
     },
@@ -68,27 +68,27 @@
       "items": [
         {
           "id": "Q-01",
-          "question": "输入数据是否包含 24 笔虚构交易、8 项预算、3 个储蓄目标且与前端数据完全一致？",
+          "question": "输入数据是否包含 24 笔虚构交易、8 项预算、3 个储蓄目标且与前端初始种子完全一致？",
           "answer": "yes",
           "evidence": "inputs/mock-data.json 与 reference/data.js 深度比对断言通过"
         },
         {
           "id": "Q-02",
-          "question": "无头自测是否全部通过（0 failed）并输出含 Node/浏览器版本的真实日志？",
+          "question": "无头自测是否全部通过（0 failed）并输出含 Node/浏览器版本、相对路径且无本机绝对路径的真实日志？",
           "answer": "yes",
-          "evidence": "evidence/selftest-latest.log 记录 Node 版本、Chrome 版本与 PASS 汇总"
+          "evidence": "evidence/selftest-latest.log（含 Node 与 Chrome 版本，无盘符路径）"
         },
         {
           "id": "Q-03",
-          "question": "evidence/ 是否包含至少 3 张不同状态截图（总览/弹窗/移动端）？",
+          "question": "evidence/ 是否包含至少 5 张真实非空白截图（首屏/预算/弹窗/Undo/移动端）？",
           "answer": "yes",
-          "evidence": "evidence/overview.png、evidence/modal.png、evidence/mobile.png"
+          "evidence": "evidence/01-overview.png、evidence/02-budget-alerts.png、evidence/03-detail-modal.png、evidence/04-delete-undo.png、evidence/05-mobile.png"
         },
         {
           "id": "Q-04",
           "question": "全仓是否零第三方 CDN、零真实金融数据、零账号/Key/Token 凭据？",
           "answer": "yes",
-          "evidence": "tests/run-all.mjs 静态扫描零外链与零凭据断言通过"
+          "evidence": "tests/run-all.mjs 静态扫描零外链与零凭据断言"
         }
       ]
     }

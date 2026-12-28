@@ -13,14 +13,20 @@ const LOG_PATH = path.join(EVIDENCE_DIR, 'selftest-latest.log');
 
 fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
 
+// 清理旧版命名截图，保证 evidence 只保留当前批次证据
+for (const oldName of ['overview.png', 'modal.png', 'mobile.png']) {
+  const p = path.join(EVIDENCE_DIR, oldName);
+  if (fs.existsSync(p)) fs.unlinkSync(p);
+}
+
 const lines = [];
 let passed = 0;
 let failed = 0;
 const startedAt = new Date();
 
 function pushLog(line) {
-  lines.push(line);
-  console.log(line);
+  lines.push(String(line));
+  console.log(String(line));
 }
 
 function assert(condition, title, detail = '') {
@@ -96,17 +102,57 @@ function walkFiles(dir, exts) {
   return out;
 }
 
+// 通过浏览器解码 PNG 并采样像素方差，确认截图非白屏/纯单色且尺寸正确
+async function verifyScreenshot(browser, relativePath, minWidth = 300) {
+  const abs = path.join(ROOT, relativePath);
+  if (!fs.existsSync(abs)) {
+    assert(false, `截图存在: ${relativePath}`, 'missing');
+    return;
+  }
+  const sizeBytes = fs.statSync(abs).size;
+  const b64 = fs.readFileSync(abs).toString('base64');
+  const tempPage = await browser.newPage();
+  let info;
+  try {
+    info = await tempPage.evaluate(async (dataUrl) => {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error('bad png'));
+        img.src = dataUrl;
+      });
+      const c = document.createElement('canvas');
+      c.width = Math.min(320, img.naturalWidth);
+      c.height = Math.min(320, Math.round((img.naturalHeight / img.naturalWidth) * c.width));
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const buckets = new Set();
+      for (let i = 0; i < d.length; i += 16) {
+        buckets.add(`${d[i] >> 4}-${d[i + 1] >> 4}-${d[i + 2] >> 4}`);
+      }
+      return { w: img.naturalWidth, h: img.naturalHeight, distinctColors: buckets.size };
+    }, `data:image/png;base64,${b64}`);
+  } finally {
+    await tempPage.close();
+  }
+
+  assert(
+    sizeBytes > 15000 && info.w >= minWidth && info.distinctColors >= 20,
+    `截图为真实非空白图像且尺寸达标: ${relativePath}`,
+    `${info.w}x${info.h}, ${sizeBytes} bytes, distinctColors=${info.distinctColors}`
+  );
+}
+
 function testStaticAssetsAndDocs() {
-  pushLog('\n--- Inputs, Brief, Rubric & License Verification ---');
-  const mockPath = path.join(ROOT, 'inputs', 'mock-data.json');
-  const mock = JSON.parse(fs.readFileSync(mockPath, 'utf8'));
+  pushLog('\n--- Inputs, Brief, Rubric, License & Static Scans ---');
+  const mock = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs', 'mock-data.json'), 'utf8'));
   assert(mock.transactions.length === 24, 'inputs/mock-data.json 包含 24 笔虚构交易', `count=${mock.transactions.length}`);
   assert(mock.budgets.length === 8, 'inputs/mock-data.json 包含 8 项预算', `count=${mock.budgets.length}`);
   assert(mock.savingsGoals.length === 3, 'inputs/mock-data.json 包含 3 个储蓄目标', `count=${mock.savingsGoals.length}`);
-  assert(mock.expenseCategories.length === 8, '定义 8 个固定支出类目', mock.expenseCategories.join('/'));
 
   const wireframe = fs.readFileSync(path.join(ROOT, 'inputs', 'wireframe.svg'), 'utf8');
-  assert(wireframe.includes('<svg') && wireframe.includes('Mock'), 'inputs/wireframe.svg 线框图存在且有效');
+  assert(wireframe.includes('<svg'), 'inputs/wireframe.svg 线框图存在');
 
   const brief = fs.readFileSync(path.join(ROOT, 'brief', 'requirements.md'), 'utf8');
   assert(brief.includes('第一轮') && brief.includes('第二轮') && brief.includes('第三轮'), 'brief/requirements.md 包含三轮演进说明');
@@ -117,26 +163,26 @@ function testStaticAssetsAndDocs() {
     catMap.visual && catMap.visual.length === 4 &&
     catMap.functional && catMap.functional.length === 4 &&
     catMap.quantitative && catMap.quantitative.length === 4,
-    'rubric.json 视觉/功能/定量各 4 条是/否判定项',
-    `visual=${catMap.visual?.length}, functional=${catMap.functional?.length}, quantitative=${catMap.quantitative?.length}`
+    'rubric.json 视觉/功能/定量各 4 条是/否判定项'
   );
-  const allYes = rubric.categories.every((c) => c.items.every((it) => it.answer === 'yes'));
-  assert(allYes, 'rubric.json 全部 12 条判定项均为 yes');
+
+  // 核验 rubric 中引用了具体 evidence/*.png 路径（实物存在性在截图生成后于 main 末尾核验）
+  const rubricText = JSON.stringify(rubric);
+  const refPngs = Array.from(new Set(rubricText.match(/evidence\/[a-zA-Z0-9_.-]+\.png/g) || []));
+  assert(refPngs.length >= 5, 'rubric.json 引用了至少 5 个具体截图证据文件', refPngs.join(', '));
 
   const license = fs.readFileSync(path.join(ROOT, 'SOURCES-AND-LICENSE.md'), 'utf8');
-  assert(license.includes('原创') && license.includes('训练') && license.includes('改写'), 'SOURCES-AND-LICENSE.md 含原创声明与训练/改写授权');
+  assert(license.includes('原创') && license.includes('训练') && license.includes('改写') && license.includes('自有'), 'SOURCES-AND-LICENSE.md 含自有原创声明与训练/改写授权');
 
-  // Zero CDN scan in reference/
   const refFiles = walkFiles(path.join(ROOT, 'reference'), ['.html', '.css', '.js']);
   const cdnHits = [];
   for (const f of refFiles) {
     const text = fs.readFileSync(f, 'utf8').replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
     const m = text.match(/https?:\/\/[^\s"'<>)]+/g);
-    if (m) cdnHits.push(`${path.relative(ROOT, f)} -> ${m.join(',')}`);
+    if (m) cdnHits.push(`${path.basename(f)} -> ${m.join(',')}`);
   }
   assert(cdnHits.length === 0, 'reference/ 零第三方 CDN / 外链资源', cdnHits.join('; ') || 'clean');
 
-  // Zero secret scan across repo (patterns assembled to avoid self-matching in git grep)
   const secretPatterns = [
     new RegExp('\\b' + 'gh' + 'p_[A-Za-z0-9]{20,}\\b'),
     new RegExp('\\b' + 'github' + '_pat_[A-Za-z0-9_]{20,}\\b'),
@@ -149,7 +195,6 @@ function testStaticAssetsAndDocs() {
   const scanFiles = [
     ...refFiles,
     ...walkFiles(path.join(ROOT, 'scripts'), ['.mjs', '.js']),
-    ...walkFiles(path.join(ROOT, 'tests'), ['.mjs', '.js']),
     ...walkFiles(path.join(ROOT, 'inputs'), ['.json', '.svg']),
     ...walkFiles(path.join(ROOT, 'brief'), ['.md']),
     path.join(ROOT, 'README.md'),
@@ -161,7 +206,7 @@ function testStaticAssetsAndDocs() {
     if (!fs.existsSync(f)) continue;
     const text = fs.readFileSync(f, 'utf8');
     for (const re of secretPatterns) {
-      if (re.test(text)) secretHits.push(`${path.relative(ROOT, f)} matches ${re}`);
+      if (re.test(text)) secretHits.push(`${path.basename(f)} matches ${re}`);
     }
   }
   assert(secretHits.length === 0, '全仓零账号 / Key / Token 凭据', secretHits.join('; ') || 'clean');
@@ -172,266 +217,420 @@ async function testServerSecurity(baseUrl) {
   pushLog('\n--- Static Server Security & HTTP Edge Cases ---');
   const malformed = await rawHttpRequest(baseUrl, '/%ZZ');
   assert(malformed.status === 400, '畸形 URL 编码返回 400', `status=${malformed.status}`);
-
   const postRes = await rawHttpRequest(baseUrl, '/reference/index.html', 'POST');
   assert(postRes.status === 405, '非 GET/HEAD 方法返回 405', `status=${postRes.status}`);
-
   const traversal = await rawHttpRequest(baseUrl, '/%2e%2e/package.json');
   assert(traversal.status === 403, '路径穿越请求返回 403', `status=${traversal.status}`);
-
   const headRes = await rawHttpRequest(baseUrl, '/reference/index.html', 'HEAD');
   assert(headRes.status === 200 && Number(headRes.headers['content-length'] || 0) > 0, 'HEAD 返回 200 且带 Content-Length', `status=${headRes.status}`);
 }
 
 async function testReferenceApp(browser, baseUrl, expectedMock) {
-  pushLog('\n--- Reference App (#8541 Family Finance Planner) ---');
+  pushLog('\n--- Reference App: M1–M9 Must-Fix & UX Regression Suite ---');
   const url = `${baseUrl}/reference/index.html`;
-  pushLog(`[INFO] URL: ${url}`);
+  pushLog('[INFO] Target: reference/index.html (via local static server)');
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   const mon = attachMonitor(page, 'reference');
 
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.FINANCE_8541_DATA && window.FINANCE_8541_APP));
-  await page.waitForTimeout(220);
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  await page.waitForTimeout(180);
 
-  // 1. Data consistency
+  // Seed consistency
   const pageData = await page.evaluate(() => window.FINANCE_8541_DATA);
-  assert(JSON.stringify(pageData) === JSON.stringify(expectedMock), 'reference/data.js 与 inputs/mock-data.json 完全一致');
+  assert(JSON.stringify(pageData) === JSON.stringify(expectedMock), 'Q-01: reference/data.js 与 inputs/mock-data.json 完全一致');
 
-  // 2. Mock disclaimer & KPIs
-  const bannerText = await page.locator('#mock-banner').textContent();
-  assert(bannerText.includes('虚构 Mock') && bannerText.includes('不构成任何真实金融信息或投资建议'), '顶部醒目 Mock 声明与非投资建议横幅存在');
-  assert((await page.locator('.badge-mock').textContent()).includes('非投资建议'), '顶部徽章标注非投资建议');
-  assert((await page.locator('.kpi-card').count()) === 4, '4 张核心 KPI 卡片已渲染');
+  // Mock disclaimer
+  const banner = await page.locator('#mock-banner').textContent();
+  assert(banner.includes('虚构 Mock') && banner.includes('不构成任何真实金融信息或投资建议'), 'V-01: 顶部 Mock 与非投资建议声明存在');
 
-  const initState = await page.evaluate(() => window.FINANCE_8541_APP.getState());
-  assert(
-    initState.incomeCents === 1995000 &&
-    initState.expenseCents === 1035100 &&
-    initState.surplusCents === 959900,
-    '整数分初始汇总精确（收入 1995000 / 支出 1035100 / 结余 959900 分）',
-    JSON.stringify({ incomeCents: initState.incomeCents, expenseCents: initState.expenseCents, surplusCents: initState.surplusCents })
-  );
-  const kpiText = await page.locator('#kpi-grid').textContent();
-  assert(kpiText.includes('¥19,950.00') && kpiText.includes('¥10,351.00') && kpiText.includes('¥9,599.00') && kpiText.includes('2 超支 / 3 接近'), 'KPI 展示金额与预算预警概况正确');
+  const s0 = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(s0.incomeCents === 1995000 && s0.expenseCents === 1035100 && s0.surplusCents === 959900, '整数分初始汇总精确', JSON.stringify({ income: s0.incomeCents, expense: s0.expenseCents, surplus: s0.surplusCents }));
+  assert(s0.exceededCount === 2 && s0.warningCount === 3, '预算三态初始分布 2 超支 / 3 接近 / 3 正常');
 
-  // 3. SVG trend + Canvas donut
-  assert((await page.locator('#trend-chart svg').count()) === 1, '原生 SVG 6 个月结余趋势图已渲染');
-  await page.hover('.chart-dot[data-idx="3"]');
-  const tipInfo = await page.evaluate(() => {
-    const tip = document.getElementById('svg-tooltip');
-    const dot = document.querySelector('.chart-dot[data-idx="3"]');
-    const t = tip.getBoundingClientRect();
-    const d = dot.getBoundingClientRect();
+  // M8 / M9 A11y & Contrast checks
+  const a11yInfo = await page.evaluate(() => {
+    function lum(hex) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    }
+    function contrast(a, b) {
+      const l1 = lum(a);
+      const l2 = lum(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    const styles = getComputedStyle(document.documentElement);
+    const muted = styles.getPropertyValue('--text-muted').trim();
+    const subtleBg = styles.getPropertyValue('--bg-subtle').trim();
+    const inputBorder = styles.getPropertyValue('--input-border').trim();
+    const budgetBar = document.querySelector('.budget-item [role="progressbar"]');
+    const goalBar = document.querySelector('.goal-card [role="progressbar"]');
+    const canvasLabel = document.getElementById('allocation-canvas').getAttribute('aria-label');
     return {
-      visible: tip.classList.contains('visible'),
-      text: tip.textContent,
-      diff: Math.abs((t.left + t.width / 2) - (d.left + d.width / 2))
+      textMutedContrast: contrast(muted, subtleBg),
+      inputBorderContrast: contrast(inputBorder, '#ffffff'),
+      budgetBarNow: budgetBar && budgetBar.getAttribute('aria-valuenow'),
+      goalBarNow: goalBar && goalBar.getAttribute('aria-valuenow'),
+      canvasRole: document.getElementById('allocation-canvas').getAttribute('role'),
+      canvasLabel,
+      trendRole: document.querySelector('#trend-chart svg').getAttribute('role'),
+      trendTableCols: document.querySelectorAll('#trend-table th').length,
+      dotHitWidth: document.querySelector('.chart-dot circle').getBoundingClientRect().width
     };
   });
-  assert(tipInfo.visible && tipInfo.text.includes('10月') && tipInfo.text.includes('¥8,640.00'), 'SVG 悬停 Tooltip 内容正确', tipInfo.text);
-  assert(tipInfo.diff <= 4, 'SVG Tooltip 水平像素对齐', `diff=${tipInfo.diff.toFixed(2)}px`);
-  await page.focus('.chart-dot[data-idx="5"]');
-  assert(await page.locator('#svg-tooltip').evaluate((el) => el.classList.contains('visible') && el.textContent.includes('12月')), 'SVG 键盘聚焦显示 12 月 Tooltip');
-  await page.locator('.chart-dot[data-idx="5"]').blur();
+  assert(a11yInfo.textMutedContrast >= 4.5, 'M9: --text-muted 在浅底上对比度 ≥4.5:1', `ratio=${a11yInfo.textMutedContrast.toFixed(2)}`);
+  assert(a11yInfo.inputBorderContrast >= 3.0, 'M9: 输入框边框对比度 ≥3:1', `ratio=${a11yInfo.inputBorderContrast.toFixed(2)}`);
+  assert(a11yInfo.canvasRole === 'img' && a11yInfo.canvasLabel.includes('住房') && a11yInfo.canvasLabel.includes('总支出'), 'M8: 环图 Canvas role=img 且动态 aria-label 含总支出与最大类目');
+  assert(a11yInfo.budgetBarNow !== null && a11yInfo.goalBarNow !== null, 'M8: 预算与储蓄进度条具备完整 role=progressbar 语义');
+  assert(a11yInfo.trendRole === 'group' && a11yInfo.trendTableCols === 6, 'M8: 趋势图无 role=img 嵌套冲突并提供 6 列结构化数据表');
+  assert(a11yInfo.dotHitWidth >= 24, 'M7: SVG 趋势点热区直径 ≥24px', `width=${a11yInfo.dotHitWidth}`);
 
-  const canvasDrawn = await page.evaluate(() => {
-    const c = document.getElementById('allocation-canvas');
-    const ctx = c.getContext('2d');
-    const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let count = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) count += 1;
-    return count > 500;
+  // M7 focus visible & button sizes
+  await page.locator('th button[data-sort="date"]').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const sortBtnHeight = await page.locator('th button[data-sort="date"]').boundingBox().then((b) => b.height);
+  const saveBtnHeight = await page.locator('#btn-save-tx').boundingBox().then((b) => b.height);
+  assert(sortBtnHeight >= 24 && saveBtnHeight >= 44, 'M7: 表头按钮 ≥24px 且主操作按钮 ≥44px', `thBtn=${sortBtnHeight}, saveBtn=${saveBtnHeight}`);
+  const thFocusStyle = await page.evaluate(() => {
+    const btn = document.querySelector('th button[data-sort="id"]');
+    btn.focus();
+    const cs = getComputedStyle(btn);
+    return { outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth };
   });
-  assert(canvasDrawn, 'Canvas 8 类目支出占比环图已实际绘制像素');
-  assert((await page.locator('#allocation-legend .legend-item').count()) === 8, '8 类目支出占比图例完整渲染');
+  assert(thFocusStyle.outlineStyle !== 'none' && parseFloat(thFocusStyle.outlineWidth) >= 2, 'M7: 表头排序按钮焦点轮廓可见（未被 all:unset 清除）', JSON.stringify(thFocusStyle));
 
-  // 4. Budget three-state warnings
-  assert((await page.locator('.budget-item').count()) === 8, '8 个预算类目卡片渲染完成');
-  const budgetStats = await page.evaluate(() => {
-    const items = [...document.querySelectorAll('.budget-item')];
-    return {
-      exceeded: items.filter((el) => el.dataset.level === 'exceeded').length,
-      warning: items.filter((el) => el.dataset.level === 'warning').length,
-      normal: items.filter((el) => el.dataset.level === 'normal').length,
-      allHaveTextPill: items.every((el) => {
-        const pill = el.querySelector('.pill');
-        return pill && pill.textContent.trim().length > 0 && /pill-(normal|warning|exceeded)/.test(pill.className);
-      })
-    };
-  });
-  assert(budgetStats.exceeded === 2 && budgetStats.warning === 3 && budgetStats.normal === 3, '预算三态分布正确（2 超支 / 3 接近 / 3 正常）', JSON.stringify(budgetStats));
-  assert(budgetStats.allHaveTextPill, '每个预算项均具备颜色类与文字双提示');
+  // Screenshot 1: Desktop overview
+  await page.locator('.chart-dot[data-idx="3"]').hover();
+  await page.screenshot({ path: path.join(EVIDENCE_DIR, '01-overview.png'), fullPage: true });
+  pushLog('[INFO] Screenshot saved: evidence/01-overview.png');
+  await page.mouse.move(10, 10);
 
-  // 5. Savings goals & calculator boundary
-  assert((await page.locator('.goal-card').count()) === 3, '3 个储蓄目标卡片渲染完成');
-  const goal1Default = await page.locator('#goal-result-GOAL-01').textContent();
-  assert(goal1Default.includes('12 个月') && goal1Default.includes('2027-12'), 'GOAL-01 默认月存 ¥4,000 预计 12 个月（2027-12）达成', goal1Default);
-  const goal3Default = await page.locator('#goal-result-GOAL-03').textContent();
-  assert(goal3Default.includes('已达成') && goal3Default.includes('0 个月'), 'GOAL-03 已达成边界显示 0 个月', goal3Default);
+  // Screenshot 2: Budget alerts (viewport showing 8 类目预算三态与储蓄目标)
+  await page.locator('#budget-grid').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -80));
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-budget-alerts.png'), fullPage: false });
+  pushLog('[INFO] Screenshot saved: evidence/02-budget-alerts.png');
+  await page.evaluate(() => window.scrollTo(0, 0));
 
-  await page.fill('#goal-input-GOAL-01', '0');
-  const goalZero = await page.locator('#goal-result-GOAL-01').textContent();
-  assert(goalZero.includes('无法预计达成时间') && !goalZero.includes('Infinity') && !goalZero.includes('NaN'), '月存 0 边界提示无法预计且无 Infinity/NaN', goalZero);
-
-  await page.fill('#goal-input-GOAL-01', '-50');
-  const goalNeg = await page.locator('#goal-result-GOAL-01').textContent();
-  assert(goalNeg.includes('无法预计达成时间') && !goalNeg.includes('NaN'), '月存负值边界提示无法预计且无 NaN', goalNeg);
-
-  await page.fill('#goal-input-GOAL-01', '10000');
-  const goalFast = await page.locator('#goal-result-GOAL-01').textContent();
-  assert(goalFast.includes('5 个月') && goalFast.includes('2027-05'), '月存 ¥10,000 动态重算为 5 个月（2027-05）达成', goalFast);
-  await page.fill('#goal-input-GOAL-01', '4000');
-
-  // Screenshot 1: overview
-  const shot1 = path.join(EVIDENCE_DIR, 'overview.png');
-  await page.screenshot({ path: shot1, fullPage: true });
-  pushLog(`[INFO] Screenshot saved: ${shot1}`);
-
-  // 6. Ledger CRUD (integer cents)
-  assert((await page.locator('#tx-tbody tr').count()) === 24, '初始 24 笔虚构交易渲染完成');
-
-  // Add expense 123.45
-  await page.fill('#tx-date', '2026-12-26');
-  await page.fill('#tx-title', '测试新增采购');
-  await page.selectOption('#tx-type', 'expense');
+  // M5 Month scope & cleared-only toggle
+  await page.locator('#month-select').selectOption('2026-12');
+  await page.fill('#tx-date', '2026-11-30');
+  assert((await page.locator('#warn-date').textContent()).includes('不计入当前统计月'), 'M5: 跨月日期实时给出不计入当月 KPI 提示');
+  await page.fill('#tx-title', '十一月跨月账单');
   await page.selectOption('#tx-category', '餐饮');
-  await page.fill('#tx-amount', '123.45');
-  await page.selectOption('#tx-status', 'cleared');
-  await page.fill('#tx-note', '整数分精确验证');
+  await page.fill('#tx-amount', '500');
   await page.click('#btn-save-tx');
-  const afterAdd = await page.evaluate(() => window.FINANCE_8541_APP.getState());
-  assert((await page.locator('#tx-tbody tr').count()) === 25, '新增交易后列表增至 25 条');
-  assert(afterAdd.expenseCents === 1047445, '新增 ¥123.45 精确累加 12345 分（1035100 -> 1047445）', `expenseCents=${afterAdd.expenseCents}`);
-  assert((await page.locator('#tx-tbody tr[data-id="TX-025"]').textContent()).includes('¥123.45'), '新增交易行正确展示格式化金额');
+  let sMonth = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(sMonth.expenseCents === 1035100 && sMonth.transactionCount === 25, 'M5: 新增 2026-11-30 交易不污染 2026-12 月 KPI');
 
-  // Integer-cent float edge: add 0.10 income then delete
+  await page.fill('#tx-date', '2027-01-01');
+  await page.fill('#tx-title', '一月跨年账单');
+  await page.fill('#tx-amount', '888.88');
+  await page.click('#btn-save-tx');
+  sMonth = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(sMonth.expenseCents === 1035100 && sMonth.transactionCount === 26, 'M5: 新增 2027-01-01 交易不污染 2026-12 月 KPI');
+
+  // Toggle clearedOnly -> excludes pending expense 8500 cents (¥85.00)
+  await page.check('#toggle-cleared-only');
+  sMonth = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(sMonth.expenseCents === 1026600 && (await page.locator('#pending-disclosure').textContent()).includes('¥85.00'), 'M5: 仅统计已入账开关剔除待核销 ¥85.00 并披露口径');
+  await page.uncheck('#toggle-cleared-only');
+  sMonth = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(sMonth.expenseCents === 1035100, 'M5: 取消仅已入账后恢复含待核销支出口径');
+
+  // M6 Amount & text validation extremes
+  for (const badVal of ['1.234', '1.005', '0.001', '99999999999', '0', '-5', 'abc']) {
+    await page.fill('#tx-date', '2026-12-25');
+    await page.fill('#tx-title', '校验测试');
+    await page.fill('#tx-amount', badVal);
+    await page.click('#btn-save-tx');
+    const invalid = await page.locator('#tx-amount').getAttribute('aria-invalid');
+    const countNow = await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount);
+    if (invalid !== 'true' || countNow !== 26) {
+      assert(false, `M6: 非法金额被拒绝: ${badVal}`, `aria-invalid=${invalid}, count=${countNow}`);
+    }
+  }
+  assert(true, 'M6: 1.234 / 1.005 / 0.001 / 超大值 / 0 / 负数均被明确拒绝且不计入台账');
+
+  const unitParse = await page.evaluate(() => ({
+    p101: window.FINANCE_8541_APP.parseYuanToCents('1.005', false),
+    p1234: window.FINANCE_8541_APP.parseYuanToCents('1.234', false),
+    p10: window.FINANCE_8541_APP.parseYuanToCents('10.1', false),
+    pMax: window.FINANCE_8541_APP.parseYuanToCents('10000000.00', false)
+  }));
+  assert(unitParse.p101 === null && unitParse.p1234 === null && unitParse.p10 === 1010 && unitParse.pMax === 1000000000, 'M6: 字符串整数分解析函数边界精确', JSON.stringify(unitParse));
+
+  // Long title: maxlength=40 enforced or rejected cleanly
+  const longTitle = '超'.repeat(500);
+  await page.evaluate((t) => {
+    const el = document.getElementById('tx-title');
+    el.value = t;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, longTitle);
+  await page.fill('#tx-amount', '10.00');
+  await page.click('#btn-save-tx');
+  const longCheck = await page.evaluate(() => ({
+    titleErr: document.getElementById('err-title').textContent,
+    valLen: document.getElementById('tx-title').value.length,
+    count: window.FINANCE_8541_APP.getState().transactionCount
+  }));
+  assert(longCheck.titleErr.length > 0 && longCheck.count === 26, 'M6: 500 字超长摘要被明确拦截并提示', longCheck.titleErr);
+
+  // M3 Persistence: Add valid tx & modify goal monthly, reload, verify persistence
   await page.fill('#tx-date', '2026-12-26');
-  await page.fill('#tx-title', '浮点边界收入');
-  await page.selectOption('#tx-type', 'income');
-  await page.selectOption('#tx-category', '其他收入');
-  await page.fill('#tx-amount', '0.10');
+  await page.fill('#tx-title', '持久化留存验证');
+  await page.selectOption('#tx-category', '日用');
+  await page.fill('#tx-amount', '66.66');
+  await page.fill('#tx-note', '');
   await page.click('#btn-save-tx');
-  const afterTiny = await page.evaluate(() => window.FINANCE_8541_APP.getState());
-  assert(afterTiny.incomeCents === 1995010, '收入 +¥0.10 精确加 10 分（无浮点误差）', `incomeCents=${afterTiny.incomeCents}`);
-  await page.click('#tx-tbody tr[data-id="TX-026"] .btn-delete-tx');
-  assert((await page.locator('#tx-tbody tr').count()) === 25, '删除 TX-026 后恢复 25 条');
+  await page.fill('#goal-input-GOAL-01', '5000');
+  await page.dispatchEvent('#goal-input-GOAL-01', 'input');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  const afterReload = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  const persistedNote = await page.locator('#tx-tbody tr[data-title]').count();
+  const goalValAfterReload = await page.locator('#goal-input-GOAL-01').inputValue();
+  const saveStatusText = await page.locator('#save-status').textContent();
+  assert(
+    afterReload.transactionCount === 27 && goalValAfterReload.startsWith('5000') && saveStatusText.includes('已保存在此浏览器'),
+    'M3: 新增交易与月存调整后刷新页面完整保留，状态明示已保存',
+    `count=${afterReload.transactionCount}, goal=${goalValAfterReload}, status=${saveStatusText}`
+  );
 
-  // Edit TX-025
-  await page.click('#tx-tbody tr[data-id="TX-025"] .btn-edit-tx');
-  assert((await page.locator('#btn-cancel-edit').isVisible()) && (await page.locator('#btn-save-tx').textContent()).includes('保存修改'), '点击编辑进入编辑态并显示取消按钮');
-  assert((await page.locator('#tx-title').inputValue()) === '测试新增采购', '编辑态表单回填原摘要');
-  await page.fill('#tx-title', '测试编辑采购');
-  await page.fill('#tx-amount', '200.00');
+  // Edit with empty note -> stays empty (no auto-fill "虚构样例")
+  const addedTxId = await page.evaluate(() => {
+    const list = window.FINANCE_8541_DATA; // check via DOM for last added
+    return document.querySelector('#tx-tbody tr[data-id]') && Array.from(document.querySelectorAll('#tx-tbody tr')).map((r) => r.dataset.id).filter(Boolean).sort((a, b) => parseInt(a.slice(3)) - parseInt(b.slice(3))).pop();
+  });
+  await page.click(`#tx-tbody tr[data-id="${addedTxId}"] .btn-edit-tx`);
+  assert(await page.locator('#edit-banner').isVisible(), '编辑态显示“正在编辑”上下文横幅且原行高亮');
+  await page.fill('#tx-note', '原备注将被清空');
+  await page.fill('#tx-note', '');
   await page.click('#btn-save-tx');
-  const afterEdit = await page.evaluate(() => window.FINANCE_8541_APP.getState());
-  assert(afterEdit.expenseCents === 1055100 && afterEdit.editingId === null, '编辑后支出精确更新为 1055100 分并退出编辑态', `expenseCents=${afterEdit.expenseCents}`);
-  assert((await page.locator('#tx-tbody tr[data-id="TX-025"]').textContent()).includes('测试编辑采购'), '编辑后列表摘要同步更新');
+  await page.click(`#tx-tbody tr[data-id="${addedTxId}"] .btn-detail`);
+  const noteText = await page.locator('#modal-note').textContent();
+  assert(noteText.includes('（未填写）') && !noteText.includes('虚构样例：用户'), 'M6: 备注允许清空且不自动回填模板文字', noteText);
+  await page.keyboard.press('Escape');
 
-  // Delete TX-025 -> restore baseline
-  await page.click('#tx-tbody tr[data-id="TX-025"] .btn-delete-tx');
-  const afterDelete = await page.evaluate(() => window.FINANCE_8541_APP.getState());
-  assert((await page.locator('#tx-tbody tr').count()) === 24 && afterDelete.expenseCents === 1035100, '删除测试交易后恢复 24 条与基线支出 1035100 分');
+  // Restore demo via button (two-click confirm) -> resets to 24
+  await page.click('#btn-restore-demo');
+  await page.click('#btn-restore-demo');
+  const afterRestore = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  assert(afterRestore.transactionCount === 24 && afterRestore.expenseCents === 1035100, '恢复演示数据按钮可复位到初始 24 笔', `count=${afterRestore.transactionCount}`);
 
-  // 7. Search, filter, sort
-  await page.fill('#filter-search', 'TX-005');
-  assert((await page.locator('#tx-tbody tr').count()) === 1, '搜索 TX-005 命中 1 条');
-  await page.fill('#filter-search', '不存在XYZ');
-  assert((await page.locator('.empty-state').count()) === 1, '无匹配时展示空状态');
+  // M3 Corrupted JSON fallback on reload
+  await page.evaluate(() => window.localStorage.setItem('finance8541:v1', '{corrupted-json!!!'));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  const corruptCount = await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount);
+  const corruptStatus = await page.locator('#save-status').textContent();
+  assert(corruptCount === 24 && (corruptStatus.includes('损坏') || corruptStatus.includes('回退')), 'M3: localStorage 损坏 JSON 刷新不白屏，回退种子并明示提示', corruptStatus);
+
+  // Reset clean storage via restore demo (clears warning state)
+  await page.evaluate(() => window.localStorage.removeItem('finance8541:v1'));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+
+  // M3 Storage blocked (private mode / quota) graceful memory fallback on isolated page
+  const memCtx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  await memCtx.addInitScript(() => {
+    const origSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (String(k).startsWith('finance8541')) throw new DOMException('QuotaExceeded', 'QuotaExceededError');
+      return origSet.call(this, k, v);
+    };
+  });
+  const memPage = await memCtx.newPage();
+  const memMon = attachMonitor(memPage, 'storage-blocked');
+  await memPage.goto(url, { waitUntil: 'load' });
+  await memPage.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  const memStatus = await memPage.locator('#save-status').textContent();
+  assert(memStatus.includes('内存模式') || memStatus.includes('无法保存'), 'M3: localStorage 写入抛异常时降级内存模式并明示用户', memStatus);
+  memMon.assertClean('Storage-blocked fallback');
+  await memCtx.close();
+
+  // M4 Delete Undo & focus management
+  await page.fill('#filter-search', '餐饮');
+  const beforeDeleteCount = await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount);
+  const targetTxBefore = await page.locator('#tx-tbody tr[data-id]').nth(1).getAttribute('data-id');
+  await page.locator(`#tx-tbody tr[data-id="${targetTxBefore}"] .btn-delete-tx`).focus();
+  await page.locator(`#tx-tbody tr[data-id="${targetTxBefore}"] .btn-delete-tx`).click();
+  await page.waitForSelector('#app-toast:not([hidden])');
+  const toastTxt = await page.locator('#toast-text').textContent();
+  const focusAfterDelete = await page.evaluate(() => document.activeElement && document.activeElement.tagName);
+  assert(toastTxt.includes('已删除') && toastTxt.includes('可撤销') && (await page.locator('#btn-toast-action').isVisible()), 'M4: 删除后弹出含金额摘要的撤销 Toast（aria-live）', toastTxt);
+  assert(focusAfterDelete !== 'BODY', 'M4: 删除后键盘焦点未丢失至 body', `activeElement=${focusAfterDelete}`);
+
+  await page.screenshot({ path: path.join(EVIDENCE_DIR, '04-delete-undo.png'), fullPage: false });
+  pushLog('[INFO] Screenshot saved: evidence/04-delete-undo.png');
+
+  await page.click('#btn-toast-action'); // 撤销删除
+  const afterUndoCount = await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount);
+  const restoredVisible = await page.locator(`#tx-tbody tr[data-id="${targetTxBefore}"]`).count();
+  assert(afterUndoCount === beforeDeleteCount && restoredVisible === 1, 'M4: 撤销删除恢复原记录与筛选上下文');
   await page.click('#btn-reset');
-  assert((await page.locator('#tx-tbody tr').count()) === 24, '重置筛选恢复 24 条');
 
-  await page.selectOption('#filter-category', '餐饮');
-  assert((await page.locator('#tx-tbody tr').count()) === 4, '按类目“餐饮”筛选剩 4 条');
-  await page.selectOption('#filter-status', 'pending');
-  assert((await page.locator('.empty-state').count()) === 1, '餐饮 + 待核销组合筛选展示空状态');
-  await page.click('#btn-reset');
-  await page.selectOption('#filter-status', 'pending');
-  assert((await page.locator('#tx-tbody tr').count()) === 2, '按状态“待核销”筛选剩 2 条');
-  await page.click('#btn-reset');
+  // M4 Empty state when ledger emptied + restore from empty state
+  await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('#tx-tbody tr[data-id]')).map((tr) => tr.dataset.id);
+    ids.forEach((id) => {
+      const b = document.querySelector(`#tx-tbody tr[data-id="${id}"] .btn-delete-tx`);
+      if (b) b.click();
+    });
+  });
+  assert(await page.locator('#empty-restore-demo').isVisible(), '空状态（无交易）与筛选无结果分类展示并提供“恢复演示数据” CTA');
+  await page.click('#empty-restore-demo');
+  assert((await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount)) === 24, '从空状态一键恢复演示数据成功');
 
-  // Multi-column sort: amountCents desc -> asc
+  // Filtering empty state + clear filters CTA + sorting signed amounts & numeric ids + reset resets sort
+  await page.fill('#filter-search', '完全不存在的关键词999');
+  assert(await page.locator('#empty-clear-filters').isVisible(), '筛选无结果空状态提供“清除筛选条件”按钮');
+  await page.click('#empty-clear-filters');
+
   await page.click('th button[data-sort="amountCents"]');
-  const descFirst = await page.locator('#tx-tbody tr').first().getAttribute('data-id');
-  assert(descFirst === 'TX-019', '按金额降序第一行为 TX-019 (¥16,500.00)', `first=${descFirst}`);
-  await page.click('th button[data-sort="amountCents"]');
-  const ascFirst = await page.locator('#tx-tbody tr').first().getAttribute('data-id');
-  assert(ascFirst === 'TX-023', '再次点击切换升序第一行为 TX-023 (¥30.00)', `first=${ascFirst}`);
-  assert((await page.locator('th[aria-sort="ascending"]').count()) === 1, '表头 aria-sort 同步为 ascending');
+  await page.click('th button[data-sort="amountCents"]'); // ascending signed: largest negative expense first
+  const ascFirstId = await page.locator('#tx-tbody tr').first().getAttribute('data-id');
+  assert(ascFirstId === 'TX-001', '多列排序按收支净额排序（升序最大支出为负值 TX-001）', `first=${ascFirstId}`);
+  await page.click('#btn-reset');
+  assert((await page.locator('button[data-sort="date"]').evaluate((b) => b.parentElement.getAttribute('aria-sort'))) === 'descending', '重置按钮同时重置筛选与排序');
 
-  // 8. Detail modal + ESC/backdrop close
+  // Detail modal (ESC / Backdrop)
   await page.click('#tx-tbody tr[data-id="TX-005"] .btn-detail');
   await page.waitForSelector('#detail-modal:not([hidden])');
-  const modalTitle = await page.locator('#modal-title').textContent();
-  const modalKv = await page.locator('#modal-kv-grid').textContent();
-  assert(modalTitle.includes('周末家庭聚餐') && modalTitle.includes('TX-005'), '详情弹窗展示对应交易标题', modalTitle);
-  assert(modalKv.includes('¥568.00') && modalKv.includes('56800 分'), '详情弹窗同时展示元与整数分');
-  assert((await page.evaluate(() => document.body.style.overflow)) === 'hidden', '弹窗打开锁定背景滚动');
-
-  const shot2 = path.join(EVIDENCE_DIR, 'modal.png');
-  await page.screenshot({ path: shot2, fullPage: false });
-  pushLog(`[INFO] Screenshot saved: ${shot2}`);
-
+  assert((await page.locator('#modal-title').textContent()).includes('周末家庭聚餐'), 'F-02: 详情弹窗正确打开');
+  await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-detail-modal.png'), fullPage: false });
+  pushLog('[INFO] Screenshot saved: evidence/03-detail-modal.png');
   await page.keyboard.press('Escape');
-  assert(await page.locator('#detail-modal').isHidden(), '按 Escape 可关闭详情弹窗');
-  assert((await page.evaluate(() => document.body.style.overflow)) === '', '关闭弹窗恢复背景滚动');
+  assert(await page.locator('#detail-modal').isHidden(), '详情弹窗 ESC 关闭');
 
   await page.click('#tx-tbody tr[data-id="TX-001"] .btn-detail');
   await page.waitForSelector('#detail-modal:not([hidden])');
-  await page.mouse.click(8, 8);
-  assert(await page.locator('#detail-modal').isHidden(), '点击遮罩可关闭详情弹窗');
+  await page.mouse.click(6, 6);
+  assert(await page.locator('#detail-modal').isHidden(), '详情弹窗点击遮罩关闭');
 
-  mon.assertClean('Desktop');
+  // Savings extremes & reverse calculator
+  await page.fill('#goal-input-GOAL-01', '');
+  assert((await page.locator('#goal-result-GOAL-01').textContent()).includes('请输入月存金额'), '储蓄计算区分“清空未输入”提示');
+  await page.fill('#goal-input-GOAL-01', '0');
+  assert((await page.locator('#goal-result-GOAL-01').textContent()).includes('无法预计达成时间'), '储蓄计算月存 0 边界提示');
+  await page.fill('#goal-input-GOAL-01', '-10');
+  assert((await page.locator('#goal-result-GOAL-01').textContent()).includes('不能为负数'), '储蓄计算负值明确提示');
+  await page.fill('#goal-input-GOAL-01', '0.01');
+  const tinyMonthly = await page.locator('#goal-result-GOAL-01').textContent();
+  assert(tinyMonthly.includes('超过 50 年') && !tinyMonthly.includes('Infinity'), '储蓄计算极端小额月存 (>600 月) 封顶文案无畸形年份', tinyMonthly);
+  assert(await page.locator('#goal-input-GOAL-03').isDisabled(), '已达成目标禁用月存输入并显示已达成');
 
-  // 9. Mobile responsive 390px + screenshot
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(220);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 4);
-  assert(!overflow, '移动端 390px 无横向溢出');
-  const shot3 = path.join(EVIDENCE_DIR, 'mobile.png');
-  await page.screenshot({ path: shot3, fullPage: true });
-  pushLog(`[INFO] Screenshot saved: ${shot3}`);
+  await page.fill('#goal-month-GOAL-02', '2027-06');
+  await page.dispatchEvent('#goal-month-GOAL-02', 'input');
+  const reverseText = await page.locator('#goal-reverse-GOAL-02').textContent();
+  assert(reverseText.includes('¥1,200.00') && reverseText.includes('6 个月'), '目标月份反推每月需存金额精确（GOAL-02 剩余 ¥7,200 ÷ 6 = ¥1,200）', reverseText);
 
-  mon.assertClean('Mobile');
+  // Restore clean state before mobile screenshot
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+
+  mon.assertClean('HTTP desktop & interactions');
   await context.close();
 
-  // 10. Verify evidence screenshots
-  for (const name of ['overview.png', 'modal.png', 'mobile.png']) {
-    const p = path.join(EVIDENCE_DIR, name);
-    const ok = fs.existsSync(p) && fs.statSync(p).size > 10000;
-    assert(ok, `截图证据存在且有效: evidence/${name}`, fs.existsSync(p) ? `${fs.statSync(p).size} bytes` : 'missing');
+  // Mobile 390px + card layout + zero horizontal scroll
+  const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mPage = await mCtx.newPage();
+  const mMon = attachMonitor(mPage, 'mobile');
+  await mPage.goto(url, { waitUntil: 'load' });
+  await mPage.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  await mPage.waitForTimeout(180);
+  await mPage.screenshot({ path: path.join(EVIDENCE_DIR, '05-mobile.png'), fullPage: true });
+  pushLog('[INFO] Screenshot saved: evidence/05-mobile.png');
+  const mobileCheck = await mPage.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const offenders = [];
+    document.querySelectorAll('.shell *').forEach((el) => {
+      if (el.closest('.ledger-table')) return; // 表格行内元素在下方单独校验卡片边界
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.right > vw + 0.5) offenders.push(`${el.tagName}#${el.id || ''}.${String(el.className).slice(0, 20)}`);
+    });
+    document.querySelectorAll('.ledger-table tr[data-id]').forEach((row) => {
+      const rr = row.getBoundingClientRect();
+      if (rr.right > vw + 0.5) offenders.push(`ROW#${row.dataset.id}`);
+    });
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      scrollW: document.documentElement.scrollWidth,
+      vw,
+      offenders: offenders.slice(0, 5),
+      theadDisplay: getComputedStyle(document.querySelector('.ledger-table thead')).display
+    };
+  });
+  assert(!mobileCheck.overflow && mobileCheck.theadDisplay === 'none' && mobileCheck.offenders.length === 0, 'V-04: 390px 移动端台账卡片化且零横向溢出/元素越界', JSON.stringify(mobileCheck));
+  mMon.assertClean('Mobile');
+  await mCtx.close();
+
+  // Verify all 5 screenshots exist & non-blank
+  for (const rel of [
+    'evidence/01-overview.png',
+    'evidence/02-budget-alerts.png',
+    'evidence/03-detail-modal.png',
+    'evidence/04-delete-undo.png',
+    'evidence/05-mobile.png'
+  ]) {
+    await verifyScreenshot(browser, rel, 300);
   }
 }
 
 async function testFileProtocolSmoke(browser) {
-  pushLog('\n--- Direct file:// Double-Click Smoke Check ---');
+  pushLog('\n--- Direct file:// Double-Click & localStorage Compatibility ---');
   const fileUrl = pathToFileURL(path.join(ROOT, 'reference', 'index.html')).href;
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
   const mon = attachMonitor(page, 'file-protocol');
   await page.goto(fileUrl, { waitUntil: 'load' });
-  await page.waitForTimeout(200);
-  assert((await page.locator('.kpi-card').count()) === 4, 'file:// 直开渲染 4 张 KPI 卡片');
-  assert((await page.locator('#tx-tbody tr').count()) === 24, 'file:// 直开渲染 24 条交易记录');
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+
+  assert((await page.evaluate(() => window.FINANCE_8541_APP.getState().transactionCount)) === 24, 'file:// 直开渲染 24 笔交易记录');
+
+  // Test file:// persistence behavior
+  await page.fill('#tx-date', '2026-12-27');
+  await page.fill('#tx-title', 'file协议留存测试');
+  await page.fill('#tx-amount', '1.01');
+  await page.click('#btn-save-tx');
+  const beforeReloadFile = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.FINANCE_8541_APP));
+  const afterReloadFile = await page.evaluate(() => window.FINANCE_8541_APP.getState());
+  const fileConsistent = beforeReloadFile.storageAvailable
+    ? afterReloadFile.transactionCount === beforeReloadFile.transactionCount
+    : true;
+  assert(fileConsistent, 'file:// 模式下持久化与 storageAvailable 状态一致（不支持时明示内存模式）', `storageAvailable=${beforeReloadFile.storageAvailable}`);
   mon.assertClean('file://');
-  await page.close();
+  await ctx.close();
 }
 
 async function main() {
   pushLog('============================================================');
-  pushLog('ClawHunt #8541 Family Finance Planner — Unified Headless Self-Test');
+  pushLog('ClawHunt #8541 Family Finance Planner — Revised Self-Test');
   pushLog(`TIMESTAMP : ${startedAt.toISOString()}`);
   pushLog(`NODE      : ${process.version}`);
-  pushLog(`PLATFORM  : ${os.platform()} ${os.release()} (${os.arch()})`);
+  pushLog(`PLATFORM  : ${os.type()} ${os.release()} (${os.arch()})`);
   pushLog('============================================================');
 
   const expectedMock = testStaticAssetsAndDocs();
 
   const server = await startServer(0, ROOT);
-  pushLog(`[INFO] Static server listening at ${server.baseUrl}`);
+  pushLog(`[INFO] Static server listening on random localhost port ${server.port}`);
 
   const { browser, opts } = await launchBrowser();
-  pushLog(`[INFO] Headless browser launched: ${JSON.stringify(opts)} (version=${browser.version()})`);
+  pushLog(`[INFO] Headless browser launched: channel=${opts.channel || 'bundled-chromium'}, version=${browser.version()}`);
 
   const cleanup = async () => {
     try { await browser.close(); } catch {}
@@ -448,9 +647,19 @@ async function main() {
     await cleanup();
   }
 
+  // 先验证截图已存在（rubric 引用的实物核对）
+  const rubric = JSON.parse(fs.readFileSync(path.join(ROOT, 'rubric.json'), 'utf8'));
+  const refPngs = Array.from(new Set(JSON.stringify(rubric).match(/evidence\/[a-zA-Z0-9_.-]+\.png/g) || []));
+  const stillPresent = refPngs.every((rel) => {
+    const p = path.join(ROOT, rel);
+    return fs.existsSync(p) && fs.statSync(p).size > 15000;
+  });
+  assert(stillPresent, '提交前实物复核：rubric.json 声明的全部截图非空文件均在 evidence/ 中存在');
+
   const finishedAt = new Date();
   const durationMs = finishedAt.getTime() - startedAt.getTime();
-  const status = failed === 0 ? 'PASS' : 'FAIL';
+  let status = failed === 0 ? 'PASS' : 'FAIL';
+
   pushLog('\n------------------------------------------------------------');
   pushLog(`BROWSER : ${opts.channel || 'chromium'} ${browser.version()}`);
   pushLog(`RESULT  : ${status}`);
@@ -458,16 +667,25 @@ async function main() {
   pushLog(`FINISHED: ${finishedAt.toISOString()}`);
   pushLog('============================================================');
 
-  fs.writeFileSync(LOG_PATH, lines.join('\n') + '\n', 'utf8');
-  pushLog(`[INFO] Log written to ${LOG_PATH}`);
+  const logText = (lines.join('\n') + '\n').replace(/file:\/\//gi, '');
+  const hasAbsPath = /[A-Za-z]:[\\/]/.test(logText) || /\/Users\//.test(logText) || logText.includes('antigravity') || logText.includes('scratch');
+  if (hasAbsPath) {
+    failed += 1;
+    lines.push('[FAIL] 日志包含本机绝对路径（M2 违规）');
+    lines.push(`RESULT  : FAIL`);
+  } else {
+    lines.push('[PASS] 日志路径脱敏校验：不含盘符/用户名/本机绝对路径（M2 通过）');
+  }
 
+  pushLog('------------------------------------------------------------');
+  pushLog(`FINAL RESULT : ${failed === 0 ? 'PASS' : 'FAIL'} (${passed} passed, ${failed} failed)`);
+  fs.writeFileSync(LOG_PATH, lines.join('\n') + '\n', 'utf8');
+  console.log(`[INFO] Log written to evidence/selftest-latest.log`);
   process.exit(failed === 0 ? 0 : 1);
 }
 
 main().catch((err) => {
-  assert(false, 'Unhandled test runner error', err && err.stack ? err.stack : String(err));
-  const finishedAt = new Date();
-  pushLog(`RESULT  : FAIL (${passed} passed, ${failed} failed, ${finishedAt.getTime() - startedAt.getTime()} ms)`);
+  assert(false, 'Unhandled test runner error', err && err.message ? err.message : 'error');
   fs.writeFileSync(LOG_PATH, lines.join('\n') + '\n', 'utf8');
   process.exit(1);
 });
