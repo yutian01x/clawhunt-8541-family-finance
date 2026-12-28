@@ -1,0 +1,70 @@
+{
+  "function": [
+    {
+      "criterion": "新增支出后汇总、分类图、预算进度即时更新且数值一致",
+      "id": "F1",
+      "method": "表单加一笔餐饮支出 100.00，支出总额与餐饮预算已用各增加 ¥100.00"
+    },
+    {
+      "criterion": "明细可编辑、删除、按账户/类型筛选、关键词搜索，空结果有提示",
+      "id": "F2",
+      "method": "逐项操作；搜不存在的词应出现空状态文案"
+    },
+    {
+      "criterion": "非法金额（0、负数、三位小数、非数字）被拒绝并报错，不入账",
+      "id": "F3",
+      "method": "分别提交 0 / -5 / 1.234 / abc，明细条数不变且出现报错文案"
+    },
+    {
+      "criterion": "储蓄模拟器改参数即时重算，且页面声明收益率为假设值",
+      "id": "F4",
+      "method": "改月存额/年数，到期金额随之变化；页面可见假设声明文案"
+    }
+  ],
+  "quantitative": [
+    {
+      "criterion": "金额全程整数分，汇总误差 = 0（收入-支出=结余，类目和=支出总额）",
+      "id": "Q1",
+      "method": "node tests/run-tests.mjs 全部 PASS，含字面期望值断言"
+    },
+    {
+      "criterion": "账户余额 = 期初余额和 + 结余，误差 = 0",
+      "id": "Q2",
+      "method": "测试套件对应断言 PASS；页面账户行可手算复核"
+    },
+    {
+      "criterion": "控制台错误数 = 0",
+      "id": "Q3",
+      "method": "无头 Chromium 打开 ?test=1，标题为 SELFTEST PASS 且 console 无 error"
+    },
+    {
+      "criterion": "零第三方运行时依赖，干净环境一条命令启动",
+      "id": "Q4",
+      "method": "cd reference && python3 -m http.server 8000 后打开页面功能完整；源码无外部 URL 引用"
+    }
+  ],
+  "scoring": "每条是/否判定；visual/function/quantitative 三组各 4 条，全部通过为达标",
+  "task": "B1 Visual Coding 网站开发·金融理财·专家 — 家庭理财规划站",
+  "visual": [
+    {
+      "criterion": "首屏同时可见收入/支出/结余/账户总余额四张汇总卡",
+      "id": "V1",
+      "method": "打开 reference/index.html 截图核对四卡齐全且数值非空"
+    },
+    {
+      "criterion": "支出分类图类目数 >= 6 且每柱标注金额数值",
+      "id": "V2",
+      "method": "数柱子与柱顶数值标签；与 inputs/mock-data.json 类目求和逐项比对"
+    },
+    {
+      "criterion": "预算三态可视区分：正常/黄色预警(>=80%)/红色超支，超支有文字标签",
+      "id": "V3",
+      "method": "首屏应同时看到娱乐=红+已超支、住房=黄、其余至少一类为正常态"
+    },
+    {
+      "criterion": "1280px 宽度下无横向滚动、无文字重叠截断",
+      "id": "V4",
+      "method": "无头 Chromium 1280 宽截图检查（证据图 1280x1600）"
+    }
+  ]
+}

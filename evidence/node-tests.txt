@@ -1,0 +1,27 @@
+$ node --version
+v24.22.1
+$ node tests/run-tests.mjs
+PASS income total (cents)
+PASS expense total (cents)
+PASS net = income - expense
+PASS expense categories >= 6
+PASS category sum = expense total
+PASS entertainment budget is over
+PASS housing budget is warn (>=80%)
+PASS over means spent > limit
+PASS balances = opening + net
+PASS unknown account rejected
+PASS goal remaining
+PASS goal months ceil
+PASS future value zero rate = principal
+PASS future value positive rate > principal
+PASS yuanToCents 128.50
+PASS yuanToCents 7
+PASS yuanToCents rejects 3 decimals
+PASS yuanToCents rejects zero
+PASS float cents rejected
+PASS formatYuan
+PASS formatYuan negative
+
+21 passed, 0 failed
+exit=0
